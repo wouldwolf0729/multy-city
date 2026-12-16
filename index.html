@@ -200,6 +200,26 @@ var BLOCK = 4;
 var BOT_NAMES = ["阿築","小塔","磚頭哥","綠蔭妹"];
 var PEER_PREFIX = "gong-chuang-cheng-shi-";
 var LENGTHS = [2,3,4,5,6,7];
+var BOT_LEVELS = [
+  {id:"easy", label:"簡單", desc:"簡單：機器人多半隨機擴建與放標記，適合新手練習"},
+  {id:"medium", label:"中等", desc:"中等：能放就放最長標記，擴建時兼顧自己與對手的機會"},
+  {id:"hard", label:"困難", desc:"困難：評估標記收益、城市形狀與關鍵位置，會搶先卡位"},
+  {id:"expert", label:"專家", desc:"專家：前瞻搜尋擴建與標記組合，並阻擋對手高分／致勝標記"}
+];
+function normBotLevel(id){
+  for(var i=0;i<BOT_LEVELS.length;i++) if(BOT_LEVELS[i].id===id) return id;
+  return "medium";
+}
+function botLevelLabel(id){
+  id=normBotLevel(id);
+  for(var i=0;i<BOT_LEVELS.length;i++) if(BOT_LEVELS[i].id===id) return BOT_LEVELS[i].label;
+  return "中等";
+}
+function botLevelDesc(id){
+  id=normBotLevel(id);
+  for(var i=0;i<BOT_LEVELS.length;i++) if(BOT_LEVELS[i].id===id) return BOT_LEVELS[i].desc;
+  return BOT_LEVELS[1].desc;
+}
 function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));
@@ -317,7 +337,7 @@ function legalMarkers(state, colorIdx, lengths){
 var client={
   mode:null, myName:"", code:"", peer:null, hostConn:null,
   conns:{}, mySeatId:null, view:null, error:"", joining:false,
-  homePlayerCount:4, homeKids:false,
+  homePlayerCount:4, homeKids:false, homeBotLevel:"medium",
   ui:{mode:null,selLen:null,selStart:null,rot:0,selOrigin:null,
       cellPx:null,scrollL:null,scrollT:null,key:"",centered:false}
 };
@@ -457,7 +477,7 @@ function hostSetReady(seatId,ready){
   if(!ready) stopCountdown();
   broadcast(); maybeStartCountdown();
 }
-function hostUpdateSettings(playerCount,botCount,kids){
+function hostUpdateSettings(playerCount,botCount,kids,botLevel){
   var G=host; if(!G||G.phase!=="lobby") return;
   playerCount=Math.max(2,Math.min(4,playerCount|0));
   botCount=Math.max(0,Math.min(playerCount-1,botCount|0));
@@ -466,10 +486,12 @@ function hostUpdateSettings(playerCount,botCount,kids){
     render(); return;
   }
   client.error="";
-  G.settings={playerCount:playerCount,botCount:botCount,kids:!!kids};
+  botLevel=normBotLevel(botLevel===undefined?G.settings.botLevel:botLevel);
+  G.settings={playerCount:playerCount,botCount:botCount,kids:!!kids,botLevel:botLevel};
   G.players.forEach(function(p){ if(!p.isBot) p.ready=false; });
   stopCountdown();
-  log(G,"房主更新設定："+playerCount+" 人（機器人補位 "+botCount+"）"+
+  log(G,"房主更新設定："+playerCount+" 人（機器人補位 "+botCount+"，機器人難度"+
+    botLevelLabel(botLevel)+"）"+
     (kids?"，幼童變體開啟（忽略驚嘆號）":"")+"，全員準備已重置。");
   broadcast();
 }
@@ -530,6 +552,7 @@ function startGame(){
   log(G,"遊戲開始！中央翻開第一張城市地磚，牌堆剩 "+G.deck.length+
     " 張。起始玩家是 "+sp.name+"（"+TYPES[sp.colorIdx].colorName+"色"+
     TYPES[sp.colorIdx].name+"，隨機決定）。"+
+    "機器人難度："+botLevelLabel(G.settings.botLevel)+"。"+
     (G.settings.kids?"本局為幼童變體：忽略驚嘆號限制。":""));
   broadcast(); scheduleBot();
 }
@@ -649,12 +672,137 @@ function hostAbortToLobby(){
   log(G,"房主中止對局，回到準備室。");
   broadcast();
 }
+function botLevelOf(G){ return normBotLevel(G&&G.settings?G.settings.botLevel:"medium"); }
+function legalMap(state,colorIdx,lengths){
+  var map={};
+  legalMarkers(state,colorIdx,lengths).forEach(function(o){
+    map[o.len]=(map[o.len]||0)+1;
+  });
+  return map;
+}
+function mapPotential(map,lengths){
+  var s=0;
+  lengths.forEach(function(len){
+    if(map[len]) s+=len*len*(1+Math.min(map[len],6)*0.07);
+  });
+  return s;
+}
+function mapBest(map,lengths){
+  var best=0;
+  lengths.forEach(function(len){ if(map[len]&&len>best) best=len; });
+  return best;
+}
+function opponentThreat(G,state,seatId,expert){
+  var total=0;
+  G.players.forEach(function(q){
+    if(q.seatId===seatId) return;
+    var lens=q.markersLeft.slice().sort(function(a,b){return b-a;}).slice(0,3);
+    var map=legalMap(state,q.colorIdx,lens);
+    var best=mapBest(map,lens);
+    var urgency=1+(6-q.markersLeft.length)*0.18;
+    total+=mapPotential(map,lens)*urgency;
+    if(best) total+=best*best*0.8*urgency;
+    if(q.markersLeft.length===1&&best) total+=expert?900:650;
+    else if(q.markersLeft.length===2&&best>=6) total+=90;
+  });
+  return total;
+}
+function linePotential(cells,covered,colorIdx,lengths,kids){
+  var use=lengths.filter(function(l){return l>=4;});
+  if(!use.length) use=lengths.slice();
+  if(!use.length) return 0;
+  var own=[];
+  Object.keys(cells).forEach(function(k){
+    if(cells[k]===colorIdx){ var p=k.split(","); own.push({x:+p[0],y:+p[1]}); }
+  });
+  var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  var score=0;
+  own.forEach(function(st){
+    use.forEach(function(len){
+      dirs.forEach(function(d){
+        var ex=st.x+d[0]*(len-1), ey=st.y+d[1]*(len-1);
+        var end=cells[key(ex,ey)];
+        var endOwn=end===colorIdx;
+        if(end!==undefined&&!endOwn) return;
+        var missing=endOwn?0:1, bad=false;
+        for(var i=0;i<len;i++){
+          var x=st.x+d[0]*i, y=st.y+d[1]*i, c=cells[key(x,y)];
+          if(covered[key(x,y)]){ bad=true; break; }
+          if(c===undefined){ if(i!==len-1) missing++; }
+          else if(c===BLOCK&&!kids){ bad=true; break; }
+        }
+        if(bad||missing===0||missing>2) return;
+        if(len-missing<Math.ceil(len/2)) return;
+        score+=len*len*(missing===1?0.32:0.11)*(endOwn?0.5:1);
+      });
+    });
+  });
+  return score;
+}
+function markerOptionScore(G,p,opt,expert){
+  var remaining=p.markersLeft.filter(function(l){return l!==opt.len;});
+  if(!remaining.length) return 100000;
+  var markersAfter=G.markers.concat([{seatId:p.seatId,colorIdx:p.colorIdx,
+    len:opt.len,x:opt.x,y:opt.y,dir:opt.dir}]);
+  var state={cells:G.cells,markers:markersAfter,kids:!!G.settings.kids,
+    covered:coveredSet(markersAfter)};
+  var ownLens=remaining.slice().sort(function(a,b){return b-a;}).slice(0,4);
+  var ownMap=legalMap(state,p.colorIdx,ownLens);
+  var best=mapBest(ownMap,ownLens);
+  var score=opt.len*opt.len*3+mapPotential(ownMap,ownLens)*1.25;
+  if(best) score+=best*best*0.7;
+  score-=opponentThreat(G,state,p.seatId,expert)*(expert?1.55:1.0);
+  if(expert){
+    score+=linePotential(G.cells,state.covered,p.colorIdx,remaining,
+      !!G.settings.kids)*0.9;
+    G.players.forEach(function(q){
+      if(q.seatId!==p.seatId&&q.markersLeft.length<=3)
+        score-=linePotential(G.cells,state.covered,q.colorIdx,q.markersLeft,
+          !!G.settings.kids)*0.45;
+    });
+  }
+  return score;
+}
 function botChooseMarker(G,p){
   var opts=legalMarkers(hostRuleState(G),p.colorIdx,p.markersLeft);
   if(!opts.length) return null;
-  var longest=opts[0].len;
-  var top=opts.filter(function(o){return o.len===longest;});
-  return top[Math.floor(Math.random()*top.length)];
+  var level=botLevelOf(G);
+  if(level==="easy") return opts[Math.floor(Math.random()*opts.length)];
+  if(level==="medium"){
+    var longest=opts[0].len;
+    var top=opts.filter(function(o){return o.len===longest;});
+    return top[Math.floor(Math.random()*top.length)];
+  }
+  var expert=level==="expert";
+  if(opts.length>28){
+    var baseState=hostRuleState(G);
+    baseState.covered=coveredSet(G.markers);
+    var oppCells={};
+    G.players.forEach(function(q){
+      if(q.seatId===p.seatId||!q.markersLeft.length) return;
+      var qlens=q.markersLeft.length===1?q.markersLeft
+        :[Math.max.apply(null,q.markersLeft)];
+      legalMarkers(baseState,q.colorIdx,qlens).forEach(function(o){
+        for(var i=0;i<o.len;i++)
+          oppCells[key(o.x+(o.dir==="h"?i:0),o.y+(o.dir==="v"?i:0))]=true;
+      });
+    });
+    var head=opts.slice(0,18), blocking=[];
+    opts.slice(18).forEach(function(o){
+      for(var i=0;i<o.len;i++){
+        if(oppCells[key(o.x+(o.dir==="h"?i:0),o.y+(o.dir==="v"?i:0))]){
+          blocking.push(o); break;
+        }
+      }
+    });
+    opts=head.concat(blocking.slice(0,18));
+  }
+  var best=null, bestScore=-1e18;
+  opts.forEach(function(o){
+    var s=markerOptionScore(G,p,o,expert)+Math.random()*(expert?0.05:0.6);
+    if(s>bestScore){ bestScore=s; best=o; }
+  });
+  return best;
 }
 function botTileScore(G,p,tile,ox,oy){
   var cells={}, k;
@@ -683,18 +831,110 @@ function botTileScore(G,p,tile,ox,oy){
   });
   return score;
 }
+function botTileScoreAdvanced(G,p,tile,ox,oy,expert){
+  var cells={}, k;
+  for(k in G.cells) cells[k]=G.cells[k];
+  var adjacency=0, ownNew=0, blockNew=0, oppNew=0;
+  var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  for(var dy=0;dy<3;dy++) for(var dx=0;dx<3;dx++){
+    var x=ox+dx, y=oy+dy, c=tile[dy*3+dx];
+    cells[key(x,y)]=c;
+    if(c===p.colorIdx) ownNew++;
+    else if(c===BLOCK) blockNew++;
+    else oppNew++;
+    dirs.forEach(function(d){
+      if(G.cells[key(x+d[0],y+d[1])]!==undefined) adjacency++;
+    });
+  }
+  var state={cells:cells,markers:G.markers,kids:!!G.settings.kids,
+    covered:coveredSet(G.markers)};
+  var ownLens=p.markersLeft.slice().sort(function(a,b){return b-a;}).slice(0,4);
+  var ownMap=legalMap(state,p.colorIdx,ownLens);
+  var ownBest=mapBest(ownMap,ownLens);
+  var score=mapPotential(ownMap,ownLens)*2.1+
+    (ownBest?ownBest*ownBest*1.4:0);
+  score-=opponentThreat(G,state,p.seatId,expert)*(expert?1.9:1.35);
+  score+=adjacency*(expert?1.1:0.7)+ownNew*1.1-
+    blockNew*(G.settings.kids?0.2:1.3)-oppNew*0.25;
+  score+=linePotential(cells,state.covered,p.colorIdx,p.markersLeft,
+    !!G.settings.kids)*(expert?1.0:0.55);
+  if(expert){
+    G.players.forEach(function(q){
+      if(q.seatId!==p.seatId)
+        score-=linePotential(cells,state.covered,q.colorIdx,q.markersLeft,
+          !!G.settings.kids)*0.5;
+    });
+    var forks=0;
+    ownLens.forEach(function(len){ if(ownMap[len]>=2) forks++; });
+    score+=forks*6;
+  }
+  score+=Math.random()*(expert?0.05:0.5);
+  return score;
+}
 function botChooseTilePlacement(G,p){
   var origins=legalOrigins(G.cells);
+  if(!origins.length) return null;
+  var level=botLevelOf(G);
+  if(level==="easy"){
+    var eo=origins[Math.floor(Math.random()*origins.length)];
+    return {x:eo.x,y:eo.y,rot:Math.floor(Math.random()*4)};
+  }
+  if(level==="medium"){
+    var bestM=null, bestScoreM=-1e18;
+    var candsM=origins;
+    if(candsM.length>44) candsM=shuffle(candsM.slice()).slice(0,44);
+    candsM.forEach(function(o){
+      for(var rot=0;rot<4;rot++){
+        var s=botTileScore(G,p,rotateTile(G.drawn,rot),o.x,o.y);
+        if(s>bestScoreM){ bestScoreM=s; bestM={x:o.x,y:o.y,rot:rot}; }
+      }
+    });
+    return bestM;
+  }
+  var expert=level==="expert";
+  var candOrigins=origins;
+  if(candOrigins.length>44)
+    candOrigins=shuffle(candOrigins.slice()).slice(0,44);
+  var cands=[];
+  candOrigins.forEach(function(o){
+    for(var rot=0;rot<4;rot++) cands.push({x:o.x,y:o.y,rot:rot});
+  });
+  if(expert&&cands.length>16){
+    cands.forEach(function(c){
+      c.quick=botTileScore(G,p,rotateTile(G.drawn,c.rot),c.x,c.y);
+    });
+    cands.sort(function(a,b){return b.quick-a.quick;});
+    cands=cands.slice(0,16);
+  }else if(!expert&&cands.length>128){
+    cands=shuffle(cands.slice()).slice(0,128);
+  }
   var best=null, bestScore=-1e18;
-  var cands=origins;
-  if(cands.length>44) cands=shuffle(cands.slice()).slice(0,44);
-  cands.forEach(function(o){
-    for(var rot=0;rot<4;rot++){
-      var s=botTileScore(G,p,rotateTile(G.drawn,rot),o.x,o.y);
-      if(s>bestScore){ bestScore=s; best={x:o.x,y:o.y,rot:rot}; }
-    }
+  cands.forEach(function(c){
+    var s=botTileScoreAdvanced(G,p,rotateTile(G.drawn,c.rot),c.x,c.y,expert);
+    if(s>bestScore){ bestScore=s; best={x:c.x,y:c.y,rot:c.rot}; }
   });
   return best;
+}
+function botShouldExpandInstead(G,p,marker){
+  var level=botLevelOf(G);
+  if(!marker||!G.deck.length||G.stage==="final") return false;
+  if(level==="easy") return Math.random()<0.55;
+  if(level==="medium") return false;
+  var state=hostRuleState(G);
+  state.covered=coveredSet(G.markers);
+  var oppWin=false;
+  G.players.forEach(function(q){
+    if(q.seatId!==p.seatId&&q.markersLeft.length===1&&
+       legalMarkers(state,q.colorIdx,q.markersLeft).length) oppWin=true;
+  });
+  if(oppWin) return false;
+  if(level==="hard")
+    return marker.len<=2&&p.markersLeft.length>=5&&G.deck.length>15;
+  if(marker.len>3||p.markersLeft.length<3||G.deck.length<=6) return false;
+  var near=linePotential(G.cells,coveredSet(G.markers),p.colorIdx,
+    p.markersLeft.filter(function(l){return l>marker.len;}),
+    !!G.settings.kids);
+  return near>=(marker.len<=2?10:22);
 }
 function botAct(seatId){
   var G=host; if(!G||G.phase!=="play") return;
@@ -705,10 +945,19 @@ function botAct(seatId){
     if(place) doPlaceTile(seatId,place.x,place.y,place.rot);
     return;
   }
+  var level=botLevelOf(G);
   var m=botChooseMarker(G,p);
-  if(m){ doPlaceMarker(seatId,m.len,m.x,m.y,m.dir); return; }
-  if(G.stage==="final"){ doSkipFinal(seatId); return; }
+  if(G.stage==="final"){
+    if(m&&!(level==="easy"&&Math.random()<0.25))
+      doPlaceMarker(seatId,m.len,m.x,m.y,m.dir);
+    else doSkipFinal(seatId);
+    return;
+  }
+  if(m&&!botShouldExpandInstead(G,p,m)){
+    doPlaceMarker(seatId,m.len,m.x,m.y,m.dir); return;
+  }
   if(G.deck.length){ doDraw(seatId); return; }
+  if(m){ doPlaceMarker(seatId,m.len,m.x,m.y,m.dir); return; }
   doSkipFinal(seatId);
 }
 function scheduleBot(){
@@ -842,16 +1091,18 @@ function leaveRoom(){
     cellPx:null,scrollL:null,scrollT:null,key:"",centered:false};
   render();
 }
-function quickSolo(name,playerCount,kids){
+function quickSolo(name,playerCount,kids,botLevel){
   var pc=Math.max(2,Math.min(4,playerCount|0||4));
   client.mode="solo"; client.myName=name; client.code=""; client.error="";
-  client.homePlayerCount=pc; client.homeKids=!!kids;
-  host=newHostState({playerCount:pc,botCount:pc-1,kids:!!kids});
+  botLevel=normBotLevel(botLevel);
+  client.homePlayerCount=pc; client.homeKids=!!kids; client.homeBotLevel=botLevel;
+  host=newHostState({playerCount:pc,botCount:pc-1,kids:!!kids,botLevel:botLevel});
   var meP=makePlayer("s1",name,false);
   meP.ready=true;
   host.players.push(meP);
   client.mySeatId="s1";
-  log(host,"快速單人測試：你＋"+(pc-1)+" 位機器人（共 "+pc+" 人）。");
+  log(host,"快速單人測試：你＋"+(pc-1)+" 位機器人（共 "+pc+" 人，機器人難度"+
+    botLevelLabel(botLevel)+"）。");
   startGame();
 }
 var app=document.getElementById("app");
@@ -927,8 +1178,9 @@ function rulesHtml(){
   'A. <b>擴建城市</b>：抽 1 張地磚，可旋轉 0／90／180／270 度拼入城市；至少與現有城市一格邊相鄰（可錯位拼接、小格對齊格線），不可重疊，只在角落相觸不算相連。抽了就必須拼上。<br>'+
   'B. <b>放置標記</b>：放自己 1 張未放的標記，水平或垂直直線，恰好覆蓋連續 L 格（L＝標記長度），不可懸空超出地磚外；<b>兩端格都必須是自己顏色</b>，中間格顏色不限；整排任何一格不可有驚嘆號；不可與已放標記交叉或重疊（端點共用格也算重疊，網頁版標示）。</li>'+
   '<li><b>勝利：</b>先把 6 張標記全放完者立即獲勝。若地磚抽完仍無人放完，每位玩家依序有最後一次放置機會（可放 1 張或跳過），之後剩餘標記最少者獲勝，同數共同獲勝。</li>'+
+  '<li><b>機器人難度：</b>簡單／中等／困難／專家四檔，預設中等，全房共用同一檔（斷線託管也用同一檔）。<b>簡單</b>多半隨機擴建與放標記；<b>中等</b>能放就放最長標記、擴建兼顧攻守；<b>困難</b>評估標記收益、城市形狀與關鍵位置並搶先卡位；<b>專家</b>前瞻搜尋擴建與標記組合，會阻擋對手高分／致勝標記。快速單人測試區可直接選，公開房間在準備室由房主調整（調整會重置全員準備），對局畫面會顯示目前難度。</li>'+
   '<li><b>幼童變體：</b>房主可在準備室開啟，開啟後放置標記時忽略驚嘆號限制（預設關閉）。</li>'+
-  '<li><b>本網頁實作說明：</b>原版地磚格子顏色分布未公開，網頁版以合理隨機分布生成（四色大致均衡、每張約 0～2 個驚嘆號、每色至少 1 格）。2～3 人局未被選的顏色仍會出現在地磚上，可作為標記中間格。擴建時點亮起的＋圓點選位置、可旋轉預覽再確認；放標記時先選長度、點起點格，再點亮起的標記條放置，不合法的方向會顯示原因。城市地圖可縮放、捲動查看。機器人能放標記就放（優先長標記），否則擴建並嘗試創造自己顏色兩端的機會。斷線玩家由機器人託管，用同一個名字重新加入可接回座位。房主對局期間要保持頁面開啟。</li>'+
+  '<li><b>本網頁實作說明：</b>原版地磚格子顏色分布未公開，網頁版以合理隨機分布生成（四色大致均衡、每張約 0～2 個驚嘆號、每色至少 1 格）。2～3 人局未被選的顏色仍會出現在地磚上，可作為標記中間格。擴建時點亮起的＋圓點選位置、可旋轉預覽再確認；放標記時先選長度、點起點格，再點亮起的標記條放置，不合法的方向會顯示原因。城市地圖可縮放、捲動查看。機器人依所選難度行動（見上方「機器人難度」）。斷線玩家由機器人託管，用同一個名字重新加入可接回座位。房主對局期間要保持頁面開啟。</li>'+
   '</ul></details></div>';
 }
 function renderHome(){
@@ -951,9 +1203,17 @@ function renderHome(){
       '<button type="button" data-kids="0" class="'+(!client.homeKids?"on":"")+'" onclick="pickSeg(this,\'kidsSeg\')">關閉</button>'+
       '<button type="button" data-kids="1" class="'+(client.homeKids?"on":"")+'" onclick="pickSeg(this,\'kidsSeg\')">開啟</button>'+
     '</div>'+
+    '<label class="fld">機器人難度</label><div class="seg" id="botLevelSeg">'+
+      BOT_LEVELS.map(function(l){
+        return '<button type="button" data-level="'+l.id+'" class="'+
+          (normBotLevel(client.homeBotLevel)===l.id?"on":"")+
+          '" onclick="pickSeg(this,\'botLevelSeg\')">'+l.label+'</button>';
+      }).join("")+'</div>'+
+    '<p class="note" id="botLevelNote">'+esc(botLevelDesc(client.homeBotLevel))+
+    '。預設中等；開房間後也可在準備室調整。</p>'+
     '<button class="btn primary home-btn" onclick="uiCreate()">建立公開房間（進準備室）</button>'+
-    '<button class="btn home-btn" id="soloBtn" onclick="uiSolo()">快速單人測試（你＋'+(homePc-1)+' 位機器人，直接開始）</button>'+
-    '<p class="note">公開房間建立後先進準備室：你設定人數、機器人補位與幼童變體，大家都按「準備」後自動倒數 3 秒開始，不能跳過。<span id="soloNote">快速單人測試會用上方選的 '+homePc+' 人：你 1 人、不足的 '+(homePc-1)+' 位全部由機器人補位，直接開始、不需準備。</span>房間由你的裝置主持，對局時請保持頁面開啟；把頁面連結和房間碼傳給朋友即可。</p></div>'+
+    '<button class="btn home-btn" id="soloBtn" onclick="uiSolo()">快速單人測試（你＋'+(homePc-1)+' 位'+botLevelLabel(client.homeBotLevel)+'機器人，直接開始）</button>'+
+    '<p class="note">公開房間建立後先進準備室：你設定人數、機器人補位與幼童變體，大家都按「準備」後自動倒數 3 秒開始，不能跳過。<span id="soloNote">快速單人測試會用上方選的 '+homePc+' 人與'+botLevelLabel(client.homeBotLevel)+'難度：你 1 人、不足的 '+(homePc-1)+' 位全部由機器人補位，直接開始、不需準備。</span>房間由你的裝置主持，對局時請保持頁面開啟；把頁面連結和房間碼傳給朋友即可。</p></div>'+
     '<div class="card"><h2>加入朋友的房間</h2>'+
     '<label class="fld" for="guestNameInput">你的名字</label>'+
     '<input type="text" id="guestNameInput" maxlength="12" placeholder="例如：阿珍" value="'+name+'">'+
@@ -972,13 +1232,23 @@ function pickSeg(btn,segId){
     updateSoloLabel(client.homePlayerCount);
   }
   if(segId==="kidsSeg") client.homeKids=btn.getAttribute("data-kids")==="1";
+  if(segId==="botLevelSeg"){
+    client.homeBotLevel=normBotLevel(btn.getAttribute("data-level"));
+    var bn=document.getElementById("botLevelNote");
+    if(bn) bn.textContent=botLevelDesc(client.homeBotLevel)+
+      "。預設中等；開房間後也可在準備室調整。";
+    updateSoloLabel(client.homePlayerCount);
+  }
 }
 function updateSoloLabel(pc){
   pc=Math.max(2,Math.min(4,pc|0||4));
   var btn=document.getElementById("soloBtn");
-  if(btn) btn.textContent="快速單人測試（你＋"+(pc-1)+" 位機器人，直接開始）";
+  if(btn) btn.textContent="快速單人測試（你＋"+(pc-1)+" 位"+
+    botLevelLabel(client.homeBotLevel)+"機器人，直接開始）";
   var note=document.getElementById("soloNote");
-  if(note) note.textContent="快速單人測試會用上方選的 "+pc+" 人：你 1 人、不足的 "+(pc-1)+" 位全部由機器人補位，直接開始、不需準備。";
+  if(note) note.textContent="快速單人測試會用上方選的 "+pc+" 人與"+
+    botLevelLabel(client.homeBotLevel)+"難度：你 1 人、不足的 "+(pc-1)+
+    " 位全部由機器人補位，直接開始、不需準備。";
 }
 function segVal(segId,attr,dflt){
   var seg=document.getElementById(segId);
@@ -1000,7 +1270,9 @@ function uiCreate(){
   var name=readName("hostNameInput"); if(!name) return;
   var pc=segVal("pcSeg","data-pc",4);
   client.homePlayerCount=pc;
-  hostCreateRoom(name,{playerCount:pc,botCount:0,kids:segVal("kidsSeg","data-kids",0)===1});
+  hostCreateRoom(name,{playerCount:pc,botCount:0,
+    kids:segVal("kidsSeg","data-kids",0)===1,
+    botLevel:normBotLevel(client.homeBotLevel)});
   broadcast();
 }
 function uiJoin(){
@@ -1013,7 +1285,7 @@ function uiJoin(){
 function uiSolo(){
   var name=readName("hostNameInput"); if(!name) return;
   quickSolo(name,segVal("pcSeg","data-pc",client.homePlayerCount||4),
-    segVal("kidsSeg","data-kids",0)===1);
+    segVal("kidsSeg","data-kids",0)===1,normBotLevel(client.homeBotLevel));
 }
 function playersHtml(view,lobby){
   return view.players.map(function(p){
@@ -1021,7 +1293,8 @@ function playersHtml(view,lobby){
     var badges="";
     if(p.seatId===view.players[0].seatId&&client.mode!=="solo") badges+='<span class="badge">房主</span>';
     if(p.seatId===client.mySeatId) badges+='<span class="badge">你</span>';
-    if(p.isBot) badges+='<span class="badge">機器人</span>';
+    if(p.isBot) badges+='<span class="badge">機器人 · '+
+      botLevelLabel(view.settings.botLevel)+'</span>';
     if(lobby&&!p.isBot)
       badges+=p.ready?'<span class="badge ready">已準備</span>':'<span class="badge">未準備</span>';
     if(!lobby&&view.phase==="play"&&view.turnSeatId===p.seatId)
@@ -1061,7 +1334,8 @@ function renderLobby(view){
   for(var b=0;b<view.settings.botCount;b++)
     emptySeats+='<div class="player seat-empty"><span class="pdot" style="background:#9e9e9e">機</span>'+
       '<div class="grow"><span class="pname">機器人補位</span>'+
-      '<div class="pmeta">開局時自動加入</div></div></div>';
+      '<div class="pmeta">開局時自動加入 · 難度：'+
+      botLevelLabel(view.settings.botLevel)+'</div></div></div>';
   var settingsHtml;
   if(isHost){
     settingsHtml=
@@ -1081,11 +1355,21 @@ function renderLobby(view){
       '<button type="button" class="'+(view.settings.kids?"on":"")+
         '" onclick="uiSettings('+view.settings.playerCount+','+view.settings.botCount+',1)">開啟</button>'+
     '</div>'+
-    '<p class="muted small">真人座位 '+slots+' 位。改設定會重置全員準備。</p>';
+    '<label class="fld">機器人難度（全房共用）</label><div class="seg">'+
+      BOT_LEVELS.map(function(l){
+        return '<button type="button" class="'+
+          (normBotLevel(view.settings.botLevel)===l.id?"on":"")+
+          '" onclick="uiSettings('+view.settings.playerCount+','+
+          view.settings.botCount+','+(view.settings.kids?1:0)+',\''+l.id+'\')">'+
+          l.label+'</button>';
+      }).join("")+'</div>'+
+    '<p class="muted small">真人座位 '+slots+' 位。'+
+    esc(botLevelDesc(view.settings.botLevel))+'。改設定會重置全員準備。</p>';
   }else{
     settingsHtml='<p>玩家人數 <b>'+view.settings.playerCount+' 人</b> · 機器人補位 <b>'+
       view.settings.botCount+' 位</b> · 真人座位 <b>'+slots+' 位</b> · 幼童變體 <b>'+
-      (view.settings.kids?"開啟（忽略驚嘆號）":"關閉")+'</b></p>'+
+      (view.settings.kids?"開啟（忽略驚嘆號）":"關閉")+'</b> · 機器人難度 <b>'+
+      botLevelLabel(view.settings.botLevel)+'</b></p>'+
       '<p class="muted small">設定由房主調整。</p>';
   }
   var readyBtn="";
@@ -1116,7 +1400,10 @@ function renderLobby(view){
     (isHost?"關閉房間":"離開房間")+'</button></div></div>'+
   rulesHtml();
 }
-function uiSettings(pc,bc,kids){ hostUpdateSettings(pc,bc,kids===1); }
+function uiSettings(pc,bc,kids,level){
+  hostUpdateSettings(pc,bc,kids===1,
+    level===undefined?(client.view?client.view.settings.botLevel:undefined):level);
+}
 function cellStyle(c){
   if(c===BLOCK) return 'background:#e0e0e0;color:#c62828';
   var t=TYPES[c];
@@ -1164,10 +1451,12 @@ function actionBarHtml(view){
   }
   var roomline=client.mode==="solo"
     ?'<div class="roomline"><span>快速單人測試 · 你＋'+view.settings.botCount+
-      ' 位機器人（共 '+view.settings.playerCount+' 人）'+
+      ' 位機器人（共 '+view.settings.playerCount+' 人）· 機器人難度：'+
+      botLevelLabel(view.settings.botLevel)+
       (view.settings.kids?" · 幼童變體":"")+'</span></div>'
     :'<div class="roomline">房間碼 <span class="roomcode">'+esc(client.code)+'</span>'+
       '<span>'+(client.mode==="host"?"你是房主，保持頁面開啟":"房主主持中")+
+      ' · 機器人難度：'+botLevelLabel(view.settings.botLevel)+
       (view.settings.kids?" · 幼童變體":"")+'</span></div>';
   var title=view.phase==="over"?"遊戲結束"
     :view.stage==="final"?"最後放置 · "+(myTurn?"你的機會":esc(pName(view,view.turnSeatId))+" 的機會")
@@ -1468,7 +1757,8 @@ function uiRematch(){
     hostAbortToLobby();
     host.players.forEach(function(p){ p.ready=true; });
     var pc=Math.max(2,Math.min(4,host.settings.playerCount|0||4));
-    host.settings={playerCount:pc,botCount:pc-1,kids:!!host.settings.kids};
+    host.settings={playerCount:pc,botCount:pc-1,kids:!!host.settings.kids,
+      botLevel:normBotLevel(host.settings.botLevel)};
     startGame();
   }else{
     hostAbortToLobby();
