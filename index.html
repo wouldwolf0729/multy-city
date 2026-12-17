@@ -679,13 +679,13 @@ var client={
   hostSeatId:null, lastSnapshot:null, migrating:false, migrationFailed:false,
   aliasPeer:null, graceTimers:{}, migTimer:null, migCandidates:[], migIdx:0, migAttempts:0,
   ui:{mode:null,selLen:null,selStart:null,rot:0,selOrigin:null,
-      cellPx:null,scrollL:null,scrollT:null,key:"",centered:false}
+      cellPx:null,manualZoom:false,effPx:null,scrollL:null,scrollT:null,key:"",centered:false}
 };
 var host=null;
 var botTimer=null, countdownTimer=null, heartbeatTimer=null, toastTimer=null;
 try{
   var _roomParam=new URLSearchParams(window.location.search).get("room");
-  if(_roomParam) client.inviteCode=client.joinCode=String(_roomParam).trim().toUpperCase().slice(0,4);
+  if(_roomParam) client.inviteCode=client.joinCode=String(_roomParam).trim().toUpperCase().slice(0,5);
 }catch(e){}
 function log(G,msg){ G.log.unshift(msg); if(G.log.length>80) G.log.length=80; }
 function playerById(G,seatId){
@@ -711,7 +711,7 @@ function newHostState(settings){
     cells:{}, tileOrigins:[], deck:[], drawn:null, drawnSeq:0,
     markers:[], stage:"choose", turnSeatId:null, finalQueue:[], winners:null,
     countdown:null, countdownEndsAt:null, log:[], turnCount:0, statusText:"", lastCells:[],
-    lastAction:"", gen:0 };
+    lastAction:"", lastActionSeatId:"", gen:0 };
 }
 function makePlayer(seatId,name,isBot){
   return { seatId:seatId, name:name, isBot:!!isBot, connected:!isBot,
@@ -737,7 +737,7 @@ function tryOpenPeer(attempt){
     client.error="連線元件載入失敗，請檢查網路後重新整理。"; render(); return;
   }
   var chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789", code="";
-  for(var i=0;i<4;i++) code+=chars[Math.floor(Math.random()*chars.length)];
+  for(var i=0;i<5;i++) code+=chars[Math.floor(Math.random()*chars.length)];
   client.code=code;
   var peer=new Peer(PEER_PREFIX+code.toLowerCase());
   client.peer=peer;
@@ -927,7 +927,7 @@ function startGame(){
   G.deck=genDeck();
   placeTileOnBoard(G,G.deck.pop(),0,0);
   G.drawn=null; G.stage="choose"; G.winners=null; G.finalQueue=[];
-  G.phase="play"; G.turnCount=0; G.lastAction="";
+  G.phase="play"; G.turnCount=0; G.lastAction=""; G.lastActionSeatId="";
   var startIdx=Math.floor(Math.random()*G.players.length);
   G.turnSeatId=G.players[startIdx].seatId;
   var sp=G.players[startIdx];
@@ -946,7 +946,7 @@ function doDraw(seatId){
   var p=playerById(G,seatId);
   G.drawn=G.deck.pop(); G.drawnSeq++;
   G.stage="expand";
-  G.lastAction=p.name+" 選擇擴建城市，抽了一張城市地磚。";
+  G.lastActionSeatId=seatId; G.lastAction=p.name+" 選擇擴建城市，抽了一張城市地磚。";
   G.statusText=p.name+" 抽了一張城市地磚，正在選擇拼放位置（可旋轉）。";
   log(G,p.name+" 選擇擴建城市，抽出地磚（牌堆剩 "+G.deck.length+" 張）。");
   broadcast(); scheduleBot();
@@ -959,7 +959,7 @@ function doPlaceTile(seatId,ox,oy,rot){
   var p=playerById(G,seatId);
   placeTileOnBoard(G,rotateTile(G.drawn,rot),ox,oy);
   G.drawn=null;
-  G.lastAction=p.name+" 把城市地磚拼上城市（已拼 "+G.tileOrigins.length+"／36 張）。";
+  G.lastActionSeatId=seatId; G.lastAction=p.name+" 把城市地磚拼上城市（已拼 "+G.tileOrigins.length+"／36 張）。";
   log(G,p.name+" 把地磚拼上城市（已拼 "+G.tileOrigins.length+"／36 張）。");
   if(G.deck.length===0){
     G.stage="final";
@@ -989,12 +989,12 @@ function doPlaceMarker(seatId,len,x,y,dir){
   G.markers.push({seatId:seatId,colorIdx:p.colorIdx,len:len,x:x,y:y,dir:dir});
   G.lastCells=[];
   for(var i=0;i<len;i++) G.lastCells.push(key(x+(dir==="h"?i:0),y+(dir==="v"?i:0)));
-  G.lastAction=p.name+" 放下長度 "+len+" 的"+TYPES[p.colorIdx].name+"標記（還剩 "+
+  G.lastActionSeatId=seatId; G.lastAction=p.name+" 放下長度 "+len+" 的"+TYPES[p.colorIdx].name+"標記（還剩 "+
     p.markersLeft.length+" 張）。";
   log(G,p.name+" 放下長度 "+len+" 的"+TYPES[p.colorIdx].name+"標記（還剩 "+
     p.markersLeft.length+" 張"+(p.markersLeft.length?"："+p.markersLeft.join("、"):"")+"）。");
   if(p.markersLeft.length===0){
-    G.lastAction=p.name+" 放下最後一張長度 "+len+" 的"+TYPES[p.colorIdx].name+
+    G.lastActionSeatId=seatId; G.lastAction=p.name+" 放下最後一張長度 "+len+" 的"+TYPES[p.colorIdx].name+
       "標記，把 6 張標記全部放完，獲勝！";
     G.phase="over"; G.winners=[seatId];
     G.statusText=p.name+" 把 6 張標記全部放完，獲勝！";
@@ -1008,7 +1008,7 @@ function doSkipFinal(seatId){
   var G=host; if(!G||G.phase!=="play"||G.stage!=="final") return;
   if(G.turnSeatId!==seatId) return;
   var p=playerById(G,seatId);
-  G.lastAction=p.name+" 跳過最後一次放置標記機會（剩 "+p.markersLeft.length+" 張標記）。";
+  G.lastActionSeatId=seatId; G.lastAction=p.name+" 跳過最後一次放置標記機會（剩 "+p.markersLeft.length+" 張標記）。";
   log(G,p.name+" 跳過最後一次放置機會（剩 "+p.markersLeft.length+" 張標記）。");
   advanceFinal(p);
 }
@@ -1059,7 +1059,7 @@ function hostAbortToLobby(){
   });
   G.phase="lobby"; G.cells={}; G.tileOrigins=[]; G.deck=[]; G.drawn=null;
   G.markers=[]; G.stage="choose"; G.turnSeatId=null; G.winners=null;
-  G.finalQueue=[]; G.statusText=""; G.lastCells=[]; G.lastAction="";
+  G.finalQueue=[]; G.statusText=""; G.lastCells=[]; G.lastAction=""; G.lastActionSeatId="";
   client.note=""; client.noteGen=G.gen;
   log(G,"房主中止遊戲，回到準備室。");
   broadcast();
@@ -1383,7 +1383,7 @@ function viewFor(){
     gen:G.gen, hostSeatId:G.hostSeatId||client.mySeatId,
     hasBots:G.players.some(function(p){return p.isBot;}),
     turnSeatId:G.turnSeatId, countdown:G.countdown, winners:G.winners,
-    statusText:G.statusText, turnCount:G.turnCount, lastAction:G.lastAction||"",
+    statusText:G.statusText, turnCount:G.turnCount, lastAction:G.lastAction||"", lastActionSeatId:G.lastActionSeatId||"",
     cells:G.cells, tileOrigins:G.tileOrigins, deckCount:G.deck.length,
     drawn:G.drawn, drawnSeq:G.drawnSeq, markers:G.markers,
     finalQueue:G.finalQueue, lastCells:G.lastCells,
@@ -1707,7 +1707,7 @@ function leaveRoom(){
   client.noteGen=null; client.lastSnapshot=null; client.hostSeatId=null;
   client.migrating=false; client.migrationFailed=false;
   client.ui={mode:null,selLen:null,selStart:null,rot:0,selOrigin:null,
-    cellPx:null,scrollL:null,scrollT:null,key:"",centered:false};
+    cellPx:null,manualZoom:false,effPx:null,scrollL:null,scrollT:null,key:"",centered:false};
   render();
 }
 function quickSolo(name,playerCount,kids,botLevel,botSpeed){
@@ -1818,7 +1818,7 @@ function topActionsHtml(view){
   var abort="";
   if(view&&view.phase==="play"&&(client.mode==="host"||client.mode==="solo"))
     abort='<button type="button" class="mini-btn danger" onclick="uiAbort()">中止遊戲</button>';
-  var leaveLabel=(client.mode==="host"&&view&&view.phase==="lobby")?"關閉房間":"離開房間";
+  var leaveLabel="離開房間";
   return '<div class="top-actions">'+themeBtnHtml()+abort+
     '<button type="button" class="mini-btn" onclick="uiLeave()">'+leaveLabel+'</button></div>';
 }
@@ -1957,7 +1957,7 @@ function renderHome(){
     '<label class="fld" for="guestNameInput">你的名字</label>'+
     '<input type="text" id="guestNameInput" maxlength="12" placeholder="例如：阿珍" value="'+name+'">'+
     '<label class="fld" for="codeInput">房間碼</label>'+
-    '<input type="text" id="codeInput" class="code-input" maxlength="4" placeholder="4 碼英數字" autocomplete="off" value="'+
+    '<input type="text" id="codeInput" class="code-input" maxlength="5" placeholder="5 碼英數字" autocomplete="off" value="'+
       esc(client.joinCode||client.inviteCode||"")+
       '" oninput="client.joinCode=this.value.trim().toUpperCase()">'+
     '<button class="btn primary home-btn" onclick="uiJoin()">加入房間（進準備室）</button>'+
@@ -2027,7 +2027,7 @@ function uiJoin(){
   var el=document.getElementById("codeInput");
   var code=el?el.value.trim().toUpperCase():(client.joinCode||"");
   client.joinCode=code;
-  if(code.length!==4){ client.error="請輸入 4 碼房間碼。"; render(); return; }
+  if(code.length!==5){ client.error="請輸入 5 碼房間碼。"; render(); return; }
   guestJoin(name,code);
 }
 function uiSolo(){
@@ -2264,7 +2264,7 @@ function renderLobby(view){
     playersHtml(view,true)+emptySeats+
     '<div style="text-align:center;margin-top:16px">'+readyBtn+'</div></div>'+
   chatHtml()+
-  '<div class="card"><h2>我的筆記（空白筆記）</h2>'+
+  '<div class="card"><h2>我的筆記</h2>'+
   '<p class="muted small" style="margin:0 0 8px">自由打字記錄，只有你看得到；下一局會自動清除。</p>'+
   '<textarea class="note-area" id="privateNote" rows="4" placeholder="在這裡打你的筆記…" '+
   'aria-label="我的筆記" oninput="client.note=this.value">'+esc(client.note)+'</textarea></div>'+
@@ -2356,14 +2356,21 @@ function actionBarHtml(view){
     :view.stage==="final"?"最後放置 · "+(myTurn?"你的機會":esc(pName(view,view.turnSeatId))+" 的機會")
     :"第 "+(view.turnCount+1)+" 手 · "+(myTurn?"你的回合":esc(pName(view,view.turnSeatId))+" 的回合");
   client._controls=controls;
+  var lastText=view.lastAction||"尚無行動，等待第一位玩家。";
+  var lastMine=!!view.lastAction&&((view.lastActionSeatId&&view.lastActionSeatId===client.mySeatId)||
+    (!view.lastActionSeatId&&myP&&lastText.indexOf(myP.name+" ")===0));
+  var lastLabel="上一位玩家行動：";
+  if(lastMine){
+    lastLabel="你剛才的行動：";
+    if(myP&&lastText.indexOf(myP.name+" ")===0) lastText="你 "+lastText.slice(myP.name.length+1);
+  }
   return '<div class="actionbar"><div class="status-flex">'+
     '<div class="round-badge"><small>回合</small><b>'+(view.turnCount+1)+'</b>'+
     '<span class="rb-sub">地磚 '+view.tileOrigins.length+'／36</span></div>'+
     '<div class="status-main">'+roomline+
     '<div class="phase">'+title+'</div>'+
     '<div class="instr">'+instr+'</div>'+
-    '<div class="last-action">上一位玩家行動：'+
-    esc(view.lastAction||"尚無行動，等待第一位玩家。")+'</div>'+
+    '<div class="last-action">'+lastLabel+esc(lastText)+'</div>'+
     '</div></div></div>';
 }
 function markerControlsHtml(view,myP,isFinal){
@@ -2407,11 +2414,16 @@ function boardHtml(view){
   var pad=placingTile?3:1;
   var minX=bb.minX-pad, minY=bb.minY-pad, maxX=bb.maxX+pad, maxY=bb.maxY+pad;
   var cols=maxX-minX+1, rows=maxY-minY+1;
-  if(!client.ui.cellPx){
-    var avail=Math.min(window.innerWidth||900,760)-60;
-    client.ui.cellPx=Math.max(20,Math.min(42,Math.floor(avail/Math.max(cols,10))));
+  var px;
+  if(client.ui.manualZoom&&client.ui.cellPx){
+    px=client.ui.cellPx;
+  }else{
+    var vw=window.innerWidth||900;
+    var availW=vw<=980?vw-44:Math.min(vw,760)-60;
+    px=Math.min(42,availW/cols);
+    client.ui.cellPx=px;
   }
-  var px=client.ui.cellPx;
+  client.ui.effPx=px;
   var fontPx=Math.max(10,Math.round(px*0.42));
   var lastSet={};
   (view.lastCells||[]).forEach(function(k){ lastSet[k]=true; });
@@ -2578,7 +2590,7 @@ function renderGame(view){
       '<button class="btn" onclick="uiZoom(1.25)">放大</button>'+
       '<button class="btn" onclick="uiZoom(0.8)">縮小</button>'+
       '<button class="btn" onclick="uiFit()">看全城</button>'+
-      '<span class="muted small">地圖可捲動；黃框是最近拼上的地磚／標記</span>'+
+      '<span class="muted small">地圖會自動縮放適應螢幕寬度；黃框是最近拼上的地磚／標記</span>'+
     '</div>'+
     boardHtml(view)+
     '<div class="board-legend">'+
@@ -2596,7 +2608,7 @@ function renderGame(view){
     '</aside></div>'+
     myHandHtml(view)+
     chatHtml()+
-    '<div class="card"><h2>我的筆記（空白筆記）</h2>'+
+    '<div class="card"><h2>我的筆記</h2>'+
     '<p class="muted small" style="margin:0 0 8px">自由打字記錄，只有你看得到；下一局會自動清除。</p>'+
     '<textarea class="note-area" id="privateNote" rows="5" placeholder="在這裡打你的筆記…" '+
     'aria-label="我的筆記" oninput="client.note=this.value">'+esc(client.note)+'</textarea></div>'+
@@ -2639,17 +2651,17 @@ function uiConfirmTile(){
   sendAction({kind:"tile",x:client.ui.selOrigin.x,y:client.ui.selOrigin.y,rot:client.ui.rot});
 }
 function uiZoom(f){
-  var cur=client.ui.cellPx||34;
-  client.ui.cellPx=Math.max(14,Math.min(64,Math.round(cur*f)));
+  var cur=client.ui.effPx||client.ui.cellPx||34;
+  client.ui.manualZoom=true;
+  client.ui.cellPx=Math.max(9,Math.min(64,Math.round(cur*f)));
   render();
 }
 function uiFit(){
   var view=client.view; if(!view) return;
   var bb=bboxOf(view.cells);
   var cols=bb.maxX-bb.minX+3;
-  var scEl=document.getElementById("boardScroll");
-  var avail=(scEl?scEl.clientWidth:Math.min(window.innerWidth||900,760))-24;
-  client.ui.cellPx=Math.max(12,Math.min(42,Math.floor(avail/cols)));
+  client.ui.manualZoom=false;
+  client.ui.cellPx=null;
   client.ui.centered=false;
   client.ui.scrollL=null;
   render();
@@ -2672,9 +2684,9 @@ function askConfirm(kind){
     text="確定要離開嗎？離開後會結束這局並回到首頁，進度不會保留。";
     okText="離開並回首頁";
   }else if(client.mode==="host"){
-    title=phase==="lobby"?"關閉房間？":"離開房間？";
+    title="離開房間？";
     text="你是房主，離開後會由最早加入的在線真人接手主持，其他玩家不用重新加入、遊戲繼續；你的座位由機器人託管。";
-    okText=phase==="lobby"?"關閉房間":"離開房間";
+    okText="離開房間";
     if(phase==="lobby") cancelText="取消，留在準備室";
   }else{
     title="離開房間？";
