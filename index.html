@@ -1,9 +1,27 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="light">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
+<script>
+/* 主題跟著總站：?theme=light|dark 優先並寫回；否則讀 bg-theme（相容總站舊鍵）；預設淺色 */
+(function(){
+  var t="light";
+  try{
+    var q=new URLSearchParams(window.location.search).get("theme");
+    if(q==="dark"||q==="light"){
+      t=q;
+      try{localStorage.setItem("bg-theme",t);localStorage.setItem("board-games-theme",t);}catch(e){}
+    }else{
+      var saved=localStorage.getItem("bg-theme")||localStorage.getItem("board-games-theme");
+      if(saved==="dark"||saved==="light") t=saved;
+    }
+  }catch(e){}
+  document.documentElement.setAttribute("data-theme",t);
+})();
+</script>
+
 <link rel="icon" href="data:," />
 <title>共創城市</title>
 <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
@@ -303,6 +321,117 @@
     .banner{padding:20px 18px 0}
     .btn.big{font-size:1.02rem;padding:12px 16px}
     .mini-tile{grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,40px)}
+  }
+
+  /* ===== 主題：淺色=白底黑字 / 深色=黑底白字（跟隨總站 bg-theme） ===== */
+  :root[data-theme="light"]{
+    --bg:#ffffff; --panel:#ffffff; --panel2:#f3f6f9; --ink:#111111; --muted:#37434f;
+    --line:#b9c6d2; --accent:#1565c0; --accent-d:#0b3d75; --accent-soft:#e2edf9;
+    --amber:#b26a00; --red:#b71c1c; --shadow:0 2px 10px rgba(17,17,17,.14);
+    --sticky-bg:#ffffff; --board-bg:#e9f1f7; color-scheme:light;
+  }
+  :root[data-theme="dark"]{
+    --bg:#000000; --panel:#12161c; --panel2:#1a2029; --ink:#ffffff; --muted:#d3dce6;
+    --line:#46536a; --accent:#7ab8f5; --accent-d:#cfe6ff; --accent-soft:#17324f;
+    --amber:#ffb300; --red:#ff9d9d; --shadow:0 2px 10px rgba(0,0,0,.7);
+    --sticky-bg:#12161c; --board-bg:#0b121b; color-scheme:dark;
+  }
+  :root[data-theme="light"] .btn.primary{color:#ffffff}
+  :root[data-theme="dark"] .btn.primary{color:#06121f}
+  :root[data-theme="light"] .seg button.on{color:#ffffff}
+  :root[data-theme="dark"] .seg button.on{color:#06121f}
+  :root[data-theme="light"] .step-tag{color:#ffffff}
+  :root[data-theme="dark"] .step-tag{color:#06121f}
+  :root[data-theme="light"] .err{background:#fdecea;color:#7a0d0d;border-color:#e8a49e}
+  :root[data-theme="dark"] .err{background:#3d1a24;color:#ffd7dc;border-color:#8a3a52}
+  :root[data-theme="light"] .reason-ok{color:#1b5e20}
+  :root[data-theme="dark"] .reason-ok{color:#a5d6a7}
+  :root[data-theme="light"] .badge.ready{background:#d9f0d9;color:#144d18}
+  :root[data-theme="dark"] .badge.ready{background:#23402a;color:#b9e4bc}
+  :root[data-theme="light"] .scout-row.me .pname{color:#111111;text-decoration:underline;text-decoration-color:#b26a00;text-decoration-thickness:3px}
+  :root[data-theme="dark"] .scout-row.me .pname{color:#ffd54f}
+  /* 淺色：橫幅/狀態列/手牌區/訊息/分數藥丸全部白底黑字，不留深底區塊 */
+  :root[data-theme="light"] .banner{background:#eef4fa;color:#111111;border:1px solid var(--line)}
+  :root[data-theme="light"] .banner h1{color:#111111}
+  :root[data-theme="light"] .banner p{color:#222222}
+  :root[data-theme="light"] .actionbar{background:#ffffff;color:#111111;border-color:var(--line)}
+  :root[data-theme="light"] .actionbar .phase{color:#111111}
+  :root[data-theme="light"] .actionbar .roomline{color:#37434f}
+  :root[data-theme="light"] .actionbar .roomcode{color:#0b3d75}
+  :root[data-theme="light"] .actionbar .copy-btn{background:#ffffff;color:#0b3d75;border-color:#1565c0}
+  :root[data-theme="light"] .actionbar .reason-bad{color:#b71c1c}
+  :root[data-theme="light"] .actionbar .reason-ok{color:#1b5e20}
+  :root[data-theme="light"] .round-badge{background:#e2edf9;color:#111111;border:1px solid var(--line)}
+  :root[data-theme="light"] .round-badge small,:root[data-theme="light"] .round-badge .rb-sub{color:#37434f}
+  :root[data-theme="light"] .round-badge b{color:#111111}
+  :root[data-theme="light"] .msg-bubble{background:#ffffff;color:#111111;border:1.5px solid #111111}
+  :root[data-theme="light"] .score-pill{background:#ffffff;color:#111111;border:1.5px solid #111111}
+  :root[data-theme="light"] .hand-panel{background:#f3f6f9;color:#111111;border:1px solid var(--line)}
+  :root[data-theme="light"] .hand-panel h2{color:#111111}
+  :root[data-theme="light"] .hand-panel .hand-note{color:#37434f}
+  :root[data-theme="light"] .hand-card .hc-state{background:#ffffff;color:#111111;border:1px solid #111111}
+  :root[data-theme="light"] .side-actions .controls .btn.primary{background:#ffb300;border-color:#8a5a00;color:#1a1200}
+  :root[data-theme="light"] .side-actions .btn.primary .act-ic{background:#1a1200;color:#ffd54f}
+  /* 深色：橫幅/狀態列/手牌區黑底白字，右側行動區小字也是白字 */
+  :root[data-theme="dark"] .banner{background:#0a0f16;color:#ffffff;border:1px solid var(--line)}
+  :root[data-theme="dark"] .banner h1{color:#ffe9a8}
+  :root[data-theme="dark"] .banner p{color:#e8f1f9}
+  :root[data-theme="dark"] .actionbar{background:#0a0f16;color:#ffffff;border-color:var(--line)}
+  :root[data-theme="dark"] .actionbar .phase{color:#ffffff}
+  :root[data-theme="dark"] .actionbar .roomline{color:#d3dce6}
+  :root[data-theme="dark"] .actionbar .roomcode{color:#ffe9a8}
+  :root[data-theme="dark"] .actionbar .copy-btn{background:#12161c;color:#ffffff;border-color:#7ab8f5}
+  :root[data-theme="dark"] .round-badge{background:#000000;color:#ffffff;border:1px solid var(--line)}
+  :root[data-theme="dark"] .msg-bubble{background:#000000;color:#ffffff;border:1.5px solid #ffffff}
+  :root[data-theme="dark"] .score-pill{background:#000000;color:#ffffff;border:1.5px solid #ffffff}
+  :root[data-theme="dark"] .hand-panel{background:#0a0f16;color:#ffffff;border:1px solid var(--line)}
+  :root[data-theme="dark"] .hand-panel h2{color:#ffe9a8}
+  :root[data-theme="dark"] .hand-panel .hand-note{color:#d3dce6}
+  :root[data-theme="dark"] .hand-card .hc-state{background:#000000;color:#ffffff}
+  :root[data-theme="dark"] .side-actions .controls .btn{background:var(--panel);color:#ffffff}
+  :root[data-theme="dark"] .side-actions .controls .btn.primary{background:#ffb300;border-color:#ffb300;color:#1a1200}
+  :root[data-theme="dark"] .act-txt small{opacity:1;color:inherit}
+  :root[data-theme="light"] .act-txt small{opacity:1}
+  .note-area{background:var(--panel);color:var(--ink);min-height:118px}
+  .note-area::placeholder{color:var(--muted);opacity:1}
+  input[type=text]::placeholder{color:var(--muted);opacity:1}
+  /* ===== 防遮擋：頂部按鈕列改為版面內留白列（sticky 有實底），不浮蓋標題/狀態 ===== */
+  .top-actions{position:sticky;top:0;z-index:130;background:var(--bg);
+    padding:8px 2px 8px;margin:0 0 4px;flex-wrap:wrap;align-items:center}
+  body.in-room .wrap{padding-top:6px}
+  .actionbar{position:static}
+  .col-left,.col-right{position:static}
+  @media (min-height:720px) and (min-width:981px){
+    .col-left,.col-right{position:sticky;top:56px;max-height:calc(100dvh - 68px);overflow:auto;padding-bottom:6px}
+  }
+  /* 文字不截斷、不溢出 */
+  .pname,.pmeta,.instr,.phase,.roomline,.msg-bubble,.log,.note,.act-txt,.act-txt b,.act-txt small,
+  .side-actions .controls .btn,.hand-card,.board-legend,.winner-banner .big{overflow-wrap:anywhere;min-width:0}
+  .score-pill{flex-wrap:wrap;max-width:100%}
+  .badge{white-space:normal}
+  .board-scroll{max-width:100%}
+  .wrap{max-width:min(1240px,100%)}
+  img,svg{max-width:100%}
+  /* 手機橫式（矮螢幕）：三欄並排、縮小間距，棋盤優先 */
+  @media (orientation:landscape) and (max-height:540px) and (min-width:640px){
+    .wrap{padding:6px 10px 24px}
+    .table-grid{display:grid;grid-template-columns:196px minmax(0,1fr) 204px;gap:10px}
+    .col-left{order:0}.col-center{order:0}.col-right{order:0}
+    .side-actions .controls{flex-direction:column;flex-wrap:nowrap}
+    .side-actions .controls .btn{flex:0 1 auto;min-height:52px}
+    .board-scroll{max-height:72dvh}
+    .banner{padding:14px 18px 0}
+    .banner h1{font-size:1.6rem}
+    .banner .skyline{height:36px}
+    .hand-card{width:calc(16.666% - 9px);min-height:104px}
+    .card{padding:12px}
+    .avatar{width:36px;height:36px;flex-basis:36px}
+  }
+  @media (max-width:640px){
+    .top-actions{justify-content:flex-end}
+      .status-flex{flex-wrap:wrap}
+    .round-badge{padding:6px 10px}
+    .board-scroll{max-height:58dvh}
   }
 </style>
 </head>
@@ -1588,12 +1717,38 @@ function noticeHtml(){
       ?'<button type="button" class="mini-btn" onclick="uiRetryMigration()">重新連線</button>':"")+
     '<button type="button" class="mini-btn" onclick="client.notice=\'\';render()">關閉</button></div>';
 }
+
+function themeBtnHtml(){
+  var dark=document.documentElement.getAttribute("data-theme")==="dark";
+  return '<button type="button" class="mini-btn theme-btn" onclick="uiToggleTheme()" '+
+    'aria-label="切換淺色／深色主題">'+(dark?"淺色主題":"深色主題")+'</button>';
+}
+function uiToggleTheme(){
+  var next=document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark";
+  document.documentElement.setAttribute("data-theme",next);
+  try{ localStorage.setItem("bg-theme",next);
+       localStorage.setItem("board-games-theme",next); }catch(e){}
+  var btns=document.querySelectorAll(".theme-btn");
+  for(var i=0;i<btns.length;i++)
+    btns[i].textContent=next==="dark"?"淺色主題":"深色主題";
+}
+try{
+  window.addEventListener("storage",function(e){
+    if((e.key==="bg-theme"||e.key==="board-games-theme")&&
+       (e.newValue==="dark"||e.newValue==="light")){
+      document.documentElement.setAttribute("data-theme",e.newValue);
+      var btns=document.querySelectorAll(".theme-btn");
+      for(var i=0;i<btns.length;i++)
+        btns[i].textContent=e.newValue==="dark"?"淺色主題":"深色主題";
+    }
+  });
+}catch(e){}
 function topActionsHtml(view){
   var abort="";
   if(view&&view.phase==="play"&&(client.mode==="host"||client.mode==="solo"))
     abort='<button type="button" class="mini-btn danger" onclick="uiAbort()">中止遊戲</button>';
   var leaveLabel=(client.mode==="host"&&view&&view.phase==="lobby")?"關閉房間":"離開房間";
-  return '<div class="top-actions">'+abort+
+  return '<div class="top-actions">'+themeBtnHtml()+abort+
     '<button type="button" class="mini-btn" onclick="uiLeave()">'+leaveLabel+'</button></div>';
 }
 function copyButtonsHtml(){
@@ -1693,6 +1848,7 @@ function renderHome(){
   var name=esc(client.myName||"");
   var homePc=Math.max(2,Math.min(4,client.homePlayerCount|0||4));
   app.innerHTML=
+  '<div class="top-actions">'+themeBtnHtml()+'</div>'+
   '<div class="banner"><h1>共創城市</h1>'+
   '<p>城市開發案啟動！輪流抽地磚拼建城市，或把自己的居民、汽車、房屋、樹木標記放進去——兩端都要落在自己的顏色上，還要避開驚嘆號障礙。先把 6 張標記放完的人獲勝！2～4 人多人連線，朋友不用帳號，輸入房間碼就能加入。</p>'+
   skylineSvg()+'</div>'+
@@ -1854,6 +2010,10 @@ function playersHtml(view,lobby){
   }).join("");
 }
 function renderLobby(view){
+  var noteEl0=document.getElementById("privateNote");
+  var noteFocused0=noteEl0&&document.activeElement===noteEl0;
+  var noteSel0=noteFocused0?noteEl0.selectionStart:null;
+  if(noteEl0) client.note=noteEl0.value;
   var isHost=client.mode==="host";
   var myP=me(view);
   var humanCount=view.players.filter(function(p){return !p.isBot;}).length;
@@ -1937,7 +2097,15 @@ function renderLobby(view){
   '<div class="card"><h2><span class="step-tag">第二步</span>準備</h2>'+
     playersHtml(view,true)+emptySeats+
     '<div style="text-align:center;margin-top:16px">'+readyBtn+'</div></div>'+
+  '<div class="card"><h2>我的筆記（空白筆記）</h2>'+
+  '<p class="muted small" style="margin:0 0 8px">自由打字記錄，只有你看得到；下一局會自動清除。</p>'+
+  '<textarea class="note-area" id="privateNote" rows="4" placeholder="在這裡打你的筆記…" '+
+  'aria-label="我的筆記" oninput="client.note=this.value">'+esc(client.note)+'</textarea></div>'+
   rulesHtml();
+  if(noteFocused0){
+    var nn0=document.getElementById("privateNote");
+    if(nn0){ try{ nn0.focus(); nn0.setSelectionRange(noteSel0,noteSel0); }catch(e){} }
+  }
 }
 function uiSetting(key,val){
   if(!client.view) return;
@@ -2255,9 +2423,10 @@ function renderGame(view){
         :'<p class="muted">等待其他玩家行動…</p>')+
     '</aside></div>'+
     myHandHtml(view)+
-    '<div class="card"><h2>私人筆記</h2>'+
-    '<textarea class="note-area" id="privateNote" placeholder="只有你看得到，下一局會自動清除…" '+
-    'oninput="client.note=this.value">'+esc(client.note)+'</textarea></div>'+
+    '<div class="card"><h2>我的筆記（空白筆記）</h2>'+
+    '<p class="muted small" style="margin:0 0 8px">自由打字記錄，只有你看得到；下一局會自動清除。</p>'+
+    '<textarea class="note-area" id="privateNote" rows="5" placeholder="在這裡打你的筆記…" '+
+    'aria-label="我的筆記" oninput="client.note=this.value">'+esc(client.note)+'</textarea></div>'+
     '<div class="card"><h2>對局紀錄</h2><div class="log">'+
       view.log.map(function(l){return '<div>'+esc(l)+'</div>';}).join("")+
     '</div></div>'+
