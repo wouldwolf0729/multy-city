@@ -433,6 +433,31 @@
     .round-badge{padding:6px 10px}
     .board-scroll{max-height:58dvh}
   }
+  /* ===== 手機名字橫式：名字與標籤整詞橫排，不被窄欄擠成一字一行直排 ===== */
+  .pname{word-break:keep-all;overflow-wrap:normal;line-height:1.35}
+  .badge{white-space:nowrap}
+  .score-pill{white-space:nowrap;flex-wrap:nowrap}
+  .scout-row .grow{min-width:0}
+  .scout-row .pmeta{overflow-wrap:break-word}
+  @media (max-width:640px){
+    /* 直式：玩家列整列寬，頭像在左、名字橫排在右，標籤不夠寬就整顆換行 */
+    .scout-row{width:100%;padding:10px;gap:10px;align-items:center}
+    .avatar{width:40px;height:40px;flex-basis:40px}
+    .pname{font-size:1.08rem}
+    .player{width:100%}
+  }
+  @media (orientation:landscape) and (max-height:540px) and (min-width:640px){
+    /* 橫式：加寬左側玩家欄，名字有足夠寬度橫排，不再擠成直排 */
+    .table-grid{grid-template-columns:232px minmax(0,1fr) 200px}
+    .scout-row{padding:8px;gap:7px;align-items:center}
+    .avatar{width:34px;height:34px;flex-basis:34px;font-size:.95rem}
+    .pname{font-size:1rem}
+    .badge{margin-left:4px;padding:2px 7px}
+    .score-pill{padding:3px 10px;font-size:.85rem}
+  }
+  @media (orientation:landscape) and (max-height:540px) and (min-width:640px) and (max-width:780px){
+    .table-grid{grid-template-columns:214px minmax(0,1fr) 186px}
+  }
 </style>
 </head>
 <body>
