@@ -482,82 +482,83 @@
     .chat-msg{max-width:94%}
     .chat-list{max-height:220px}
   }
-  /* ===== 手機直式：縮小版電腦牌桌（左玩家／中城市／右行動／下自己標記），電腦版不變 ===== */
+  /* ===== 手機直式 BGA 式：頂薄玩家列／薄提示／中央城市最大寬／底部行動與標記小藥丸 ===== */
   @media (max-width:640px) and (orientation:portrait){
     .wrap{padding:4px 6px 28px}
     .top-actions{padding:5px 0}
     .mini-btn{min-height:28px;padding:3px 9px;font-size:.76rem}
-    /* 頂部精簡狀態列 */
-    .actionbar{padding:9px 10px;border-radius:14px}
-    .status-flex{flex-wrap:nowrap;gap:9px}
-    .round-badge{padding:5px 7px;border-radius:11px}
-    .round-badge small{font-size:.62rem;letter-spacing:.1em}
-    .round-badge b{font-size:1.25rem}
-    .round-badge .rb-sub{font-size:.62rem;white-space:nowrap}
-    .roomline{font-size:.72rem;gap:6px}
-    .roomcode{font-size:1rem;letter-spacing:.18em}
-    .copy-btn{min-height:26px;padding:2px 8px;font-size:.72rem}
-    .phase{font-size:1.02rem;margin-top:2px}
-    .instr{font-size:.8rem;line-height:1.5}
-    .last-action{font-size:.78rem;padding:6px 9px;margin-top:7px;line-height:1.45}
-    .winner-banner .big{font-size:1.25rem}
-    /* 三欄牌桌，不再上下堆疊 */
-    .table-grid{display:grid;grid-template-columns:clamp(92px,27vw,106px) minmax(0,1fr) clamp(82px,24vw,94px);
-      gap:6px;align-items:start;margin-top:8px}
-    .col-left,.col-center,.col-right{order:0;width:auto;min-width:0;position:static}
-    .side-title{font-size:.88rem;margin:0 0 4px}
-    .col-left .muted.small{font-size:.66rem;line-height:1.4}
-    /* 左欄精簡玩家卡：頭像＋分數藥丸一列，名字整詞橫排，標記長度三顆一列 */
-    .scout-row{display:grid;grid-template-columns:23px minmax(0,1fr);column-gap:5px;row-gap:2px;
-      align-items:center;width:100%;padding:6px;border-radius:13px;margin-top:6px}
-    .scout-row .grow{display:contents}
-    .scout-row .avatar{width:23px;height:23px;flex-basis:23px;font-size:.78rem;border-width:2px}
-    .scout-row .pdot{width:23px;height:23px;flex-basis:23px;font-size:.75rem}
-    .scout-row .score-pill{justify-self:start;font-size:.58rem;padding:2px 6px;gap:3px;letter-spacing:-.02em}
-    .scout-row .grow>div:nth-child(2){grid-column:1/-1;margin-top:0!important;line-height:1.35}
-    .scout-row .grow>.pname{grid-column:1/-1;font-size:.8rem}
-    .pname{font-size:.88rem;word-break:keep-all;overflow-wrap:normal}
-    .badge{font-size:.62rem;padding:1px 6px;margin-left:4px;white-space:nowrap}
-    .scout-row .pmeta{grid-column:1/-1;font-size:.64rem;line-height:1.32;margin-top:0}
-    .scout-row .lenchips{grid-column:1/-1;gap:3px;margin-top:1px}
-    .scout-row button.lenchip.info-chip{flex:1 1 28%;min-height:22px;padding:2px 0;font-size:.64rem;border-radius:7px}
-    /* 中央城市地圖 */
-    .msg-bubble{font-size:.78rem;padding:7px 9px;border-radius:14px;margin-bottom:8px;line-height:1.45}
-    .col-center .card{padding:8px;border-radius:14px}
+    /* 薄提示列 */
+    .actionbar{padding:8px 10px;border-radius:12px}
+    .status-flex{flex-wrap:nowrap;gap:8px}
+    .round-badge{padding:4px 7px;border-radius:10px}
+    .round-badge small{font-size:.6rem;letter-spacing:.08em}
+    .round-badge b{font-size:1.15rem}
+    .round-badge .rb-sub{font-size:.6rem;white-space:nowrap}
+    .roomline{font-size:.7rem;gap:5px}
+    .roomcode{font-size:.95rem;letter-spacing:.16em}
+    .copy-btn{min-height:24px;padding:1px 7px;font-size:.7rem}
+    .phase{font-size:.98rem;margin-top:1px}
+    .instr{font-size:.78rem;line-height:1.45}
+    .last-action{font-size:.76rem;padding:5px 8px;margin-top:6px;line-height:1.4;border-radius:9px}
+    .winner-banner .big{font-size:1.2rem}
+    /* 直向堆疊：玩家列→城市→行動，不用左欄 */
+    .table-grid{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+    .col-left{order:1;display:flex;gap:6px;width:100%;position:static}
+    .col-center{order:2;width:100%;min-width:0}
+    .col-right{order:3;width:100%;position:static}
+    .col-left .side-title,.col-left>p.muted,.col-right .side-title{display:none}
+    /* 頂部一排小玩家面板：頭像＋名字橫排、分數藥丸、標記小圖示，行動者亮框 */
+    .col-left .scout-row{flex:1 1 0;min-width:0;width:auto;display:grid;
+      grid-template-columns:22px minmax(0,1fr);column-gap:5px;row-gap:3px;
+      align-items:center;padding:6px;border-radius:11px;margin-top:0}
+    .col-left .scout-row .grow{display:contents}
+    .col-left .scout-row .avatar{width:22px;height:22px;flex-basis:22px;font-size:.76rem;border-width:2px}
+    .col-left .scout-row .grow>div:nth-child(2){grid-column:2;grid-row:1;margin-top:0!important;line-height:1.3;min-width:0}
+    .col-left .pname{font-size:.8rem;word-break:keep-all;overflow-wrap:normal}
+    .col-left .badge{font-size:.58rem;padding:0 5px;margin-left:3px;white-space:nowrap}
+    .col-left .scout-row .score-pill{grid-column:1/-1;justify-self:start;
+      font-size:.62rem;padding:1px 7px;gap:3px}
+    .col-left .scout-row .pmeta{grid-column:1/-1;font-size:.62rem;line-height:1.35;margin-top:0}
+    .col-left .scout-row .lenchips{grid-column:1/-1;gap:3px;margin-top:0}
+    .col-left .scout-row button.lenchip.info-chip{flex:1 1 28%;min-height:20px;
+      padding:1px 0;font-size:.62rem;border-radius:6px}
+    /* 中央城市地圖佔最大寬度 */
+    .msg-bubble{font-size:.78rem;padding:6px 9px;border-radius:12px;margin-bottom:8px;line-height:1.45}
+    .col-center .card{padding:8px;border-radius:12px}
     .col-center .card+.card{margin-top:8px}
-    .col-center .card>h2{font-size:.84rem;line-height:1.4;margin-bottom:6px}
+    .col-center .card>h2{font-size:.86rem;line-height:1.4;margin-bottom:6px}
     .board-tools{gap:5px;margin-bottom:7px}
-    .board-tools .btn{min-height:30px;padding:4px 8px;font-size:.74rem;border-radius:9px}
+    .board-tools .btn{min-height:30px;padding:4px 9px;font-size:.76rem;border-radius:9px}
     .board-tools .muted{display:none}
-    .board-scroll{max-height:52dvh;border-radius:11px}
+    .board-scroll{max-height:56dvh;border-radius:10px}
     .board-legend{gap:4px 8px;font-size:.68rem;margin-top:7px}
     .legend-btn{min-height:26px;padding:2px;font-size:.68rem}
     .sw{width:11px;height:11px;margin-right:3px}
     .drawn-preview{gap:8px}
     .mini-tile{grid-template-columns:repeat(3,25px);grid-template-rows:repeat(3,25px)}
     .drawn-preview p{font-size:.74rem!important;line-height:1.5!important}
-    /* 右欄行動：大顆直向藥丸按鈕，同屏可點 */
-    .side-actions .controls{flex-direction:column;flex-wrap:nowrap;gap:8px}
-    .side-actions .controls .btn{flex:0 1 auto;flex-direction:column;align-items:center;
-      justify-content:center;text-align:center;min-height:92px;padding:9px 6px;gap:5px;border-radius:18px}
-    .act-ic{flex:0 0 30px;width:30px;height:30px;border-radius:9px;font-size:.95rem}
-    .act-txt{align-items:center;text-align:center}
-    .act-txt b{font-size:.88rem}
-    .act-txt small{font-size:.68rem;line-height:1.35}
-    .side-actions .controls .muted{font-size:.75rem;line-height:1.5}
-    .side-actions .lenchips{gap:5px}
-    .side-actions button.lenchip{flex:1 1 40%;min-height:38px;padding:4px 2px;font-size:.9rem}
-    .col-right>p.muted{font-size:.78rem;line-height:1.55;margin:0}
-    /* 底部自己標記：六張一列 */
-    .hand-panel{margin-top:10px;padding:10px;border-radius:16px}
-    .hand-panel h2{font-size:.96rem}
-    .hand-panel .hand-note{font-size:.72rem;margin:4px 0 8px;line-height:1.45}
+    /* 底部行動小藥丸一排 */
+    .side-actions .controls{flex-direction:row;flex-wrap:wrap;gap:6px;margin-top:0}
+    .side-actions .controls .btn{flex:1 1 30%;flex-direction:row;align-items:center;
+      justify-content:center;text-align:center;min-height:48px;padding:6px 8px;gap:6px;border-radius:999px}
+    .act-ic{flex:0 0 26px;width:26px;height:26px;border-radius:8px;font-size:.88rem}
+    .act-txt{align-items:flex-start;text-align:left}
+    .act-txt b{font-size:.86rem;line-height:1.25}
+    .act-txt small{display:none}
+    .side-actions .controls .muted{font-size:.76rem;line-height:1.5;flex:1 1 100%}
+    .side-actions .lenchips{gap:5px;flex:1 1 100%}
+    .side-actions button.lenchip{flex:1 1 13%;min-height:40px;padding:4px 2px;font-size:.92rem}
+    .col-right>p.muted{font-size:.78rem;line-height:1.55;margin:0;text-align:center}
+    /* 底部自己標記一排 */
+    .hand-panel{margin-top:10px;padding:9px;border-radius:14px}
+    .hand-panel h2{font-size:.94rem}
+    .hand-panel .hand-note{font-size:.7rem;margin:3px 0 8px;line-height:1.45}
     .hand-cards{flex-wrap:nowrap;gap:5px}
-    .hand-card{width:calc((100% - 25px)/6);min-height:78px;padding:7px 2px;gap:3px;
+    .hand-card{width:calc((100% - 25px)/6);min-height:74px;padding:7px 2px;gap:3px;
       border-radius:11px;border-width:2px}
-    .hand-card .hc-len{font-size:1.4rem}
-    .hand-card .hc-name{font-size:.7rem}
-    .hand-card .hc-state{font-size:.64rem;padding:1px 6px;white-space:nowrap}
+    .hand-card .hc-len{font-size:1.35rem}
+    .hand-card .hc-name{font-size:.68rem}
+    .hand-card .hc-state{font-size:.62rem;padding:1px 6px;white-space:nowrap}
     .hand-card small{display:none}
   }
 </style>
@@ -596,10 +597,10 @@ var PEER_PREFIX = "gong-chuang-cheng-shi-";
 var LENGTHS = [2,3,4,5,6,7];
 var PUBLIC_URL = "https://wouldwolf0729.github.io/multy-city/";
 var BOT_SPEEDS = [
-  {id:"superslow", label:"超慢", factor:3},
-  {id:"slow", label:"慢", factor:2},
-  {id:"medium", label:"中", factor:1},
-  {id:"fast", label:"快", factor:0.5}
+  {id:"superslow", label:"超慢", factor:6},
+  {id:"slow", label:"慢", factor:4},
+  {id:"medium", label:"中", factor:2},
+  {id:"fast", label:"快", factor:1}
 ];
 function normBotSpeed(id){
   for(var i=0;i<BOT_SPEEDS.length;i++) if(BOT_SPEEDS[i].id===id) return id;
@@ -1440,12 +1441,12 @@ function scheduleBot(){
   var factor=botSpeedFactor(G.settings.botSpeed);
   if(p.isBot){
     botTimer=setTimeout(function(){ botAct(seatId); },
-      Math.round(2000*factor));
+      Math.round(1000*factor));
   }else if(!p.connected){
     botTimer=setTimeout(function(){
       var q=host&&playerById(host,seatId);
       if(q&&!q.connected) botAct(seatId);
-    },Math.max(1200,Math.round(2000*factor)));
+    },Math.max(1200,Math.round(1000*factor)));
   }
 }
 function snapshotOf(){
@@ -2500,9 +2501,7 @@ function boardHtml(view){
     var vw=window.innerWidth||900;
     var availW;
     if(window.matchMedia&&window.matchMedia("(max-width:640px) and (orientation:portrait)").matches){
-      var leftW=Math.max(92,Math.min(106,vw*0.27));
-      var rightW=Math.max(82,Math.min(94,vw*0.24));
-      availW=vw-12-12-leftW-rightW-19;
+      availW=vw-30;
     }else{
       availW=vw<=980?vw-44:Math.min(vw,760)-60;
     }
