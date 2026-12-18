@@ -2847,5 +2847,28 @@ function uiRematch(){
 }
 render();
 </script>
+<style>
+.full-rules-bottom{box-sizing:border-box;width:100%;max-width:100%;margin:28px 0 0;padding:14px 18px 28px;border-top:2px solid var(--line,var(--border,#bbb));background:var(--panel,var(--surface,#ffffff));color:var(--ink,var(--text,#111111));font-size:15px;line-height:1.8;overflow-wrap:anywhere}
+html[data-theme="dark"] .full-rules-bottom{background:var(--panel,var(--surface,#111111));color:var(--ink,var(--text,#ffffff))}
+.full-rules-bottom>summary{cursor:pointer;font-weight:800;font-size:17px;min-height:44px;display:flex;align-items:center;max-width:920px;margin:0 auto;color:inherit}
+.full-rules-bottom .frb-body{max-width:920px;margin:6px auto 0;color:inherit}
+.full-rules-bottom h3{margin:18px 0 6px;font-size:16px;color:inherit}
+.full-rules-bottom p,.full-rules-bottom li{color:inherit}
+.full-rules-bottom ul,.full-rules-bottom ol{margin:6px 0;padding-left:1.4em}
+.full-rules-bottom .frb-table{overflow-x:auto;max-width:100%}
+.full-rules-bottom table{border-collapse:collapse;width:100%;min-width:320px;text-align:center}
+.full-rules-bottom th,.full-rules-bottom td{border:1px solid var(--line,var(--border,#bbb));padding:5px 7px;color:inherit}
+@media(max-width:640px){.full-rules-bottom{padding:12px 14px 24px;font-size:14px}}
+</style>
+<details class="full-rules-bottom"><summary>完整規則（點開／收合）</summary><div class="frb-body">
+<h3>人數與目標</h3><p>2～4 人，約 20 分鐘。大家一起拼建一座城市，把自己的發展標記放進城市裡；先把 6 張標記全部放完的人獲勝。</p>
+<h3>配件與設置</h3><p>城市地磚 36 張，每張 3×3 共 9 小格，格子是四種玩家顏色（藍＝居民、黃＝汽車、橘紅＝房屋、綠＝樹木）或驚嘆號禁止格。發展標記 4 類每類 6 張，長度分別是 2、3、4、5、6、7 格各 1 張，每位玩家取一類。36 張地磚洗勻，翻開 1 張放中央為起點，其餘 35 張為牌堆。起始玩家隨機決定（網頁版標示），順時針輪流。</p>
+<h3>回合二選一（不能同一回合兩件都做）</h3><ul>
+<li><b>A. 擴建城市</b>：抽 1 張地磚，可旋轉 0／90／180／270 度拼入城市；至少與現有城市一格邊相鄰（可錯位拼接、小格對齊格線），不可重疊，只在角落相觸不算相連。抽了就必須拼上。</li>
+<li><b>B. 放置標記</b>：放自己 1 張未放的標記，水平或垂直直線，恰好覆蓋連續 L 格（L＝標記長度），不可懸空超出地磚外；兩端格都必須是自己顏色，中間格顏色不限；整排任何一格不可有驚嘆號；不可與已放標記交叉或重疊（端點共用格也算重疊）。</li></ul>
+<h3>勝利</h3><p>先把 6 張標記全放完者立即獲勝。若地磚抽完仍無人放完，每位玩家依序有最後一次放置機會（可放 1 張或跳過），之後剩餘標記最少者獲勝，同數共同獲勝。</p>
+<h3>特殊變體</h3><p>幼童變體：房主可在準備室開啟，開啟後放置標記時忽略驚嘆號限制（預設關閉）。</p>
+<h3>網頁版實作說明（假設標註）</h3><p>原版地磚格子顏色分布未公開，網頁版以合理隨機分布生成（四色大致均衡、每張約 0～2 個驚嘆號、每色至少 1 格）。2～3 人局未被選的顏色仍會出現在地磚上，可作為標記中間格。擴建時點亮起的＋圓點選位置、可旋轉預覽再確認；放標記時先選長度、點起點格，再點亮起的標記條放置，不合法的方向會顯示原因。城市地圖可縮放、捲動查看。機器人難度簡單／中等／困難／專家（預設中等，全房共用，含託管）、速度超慢／慢／中／快（預設中）；全真人對局不顯示機器人難度與速度。點地磚、格子或玩家名單的標記長度可看說明；私人筆記只有自己看得到，下一局自動清除。切背景不判定斷線；房主斷線由最早加入的在線真人接手、遊戲繼續。</p>
+</div></details>
 </body>
 </html>
